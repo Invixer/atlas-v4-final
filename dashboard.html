@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ATLAS v3 - 24/5 Global Trading Bot</title>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: #000;
+  color: #00ff00;
+  font-family: 'Courier New', monospace;
+  font-size: 10px;
+  overflow: hidden;
+  line-height: 1.4;
+}
+
+.scanlines {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.15),
+    rgba(0, 0, 0, 0.15) 1px,
+    transparent 1px,
+    transparent 2px
+  );
+  pointer-events: none;
+  z-index: 1000;
+}
+
+.container {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr;
+  grid-template-rows: auto 1fr;
+  height: 100vh;
+  gap: 2px;
+  padding: 4px;
+  background: #001100;
+}
+
+.header {
+  grid-column: 1 / -1;
+  background: #001100;
+  border: 1px solid #00ff00;
+  padding: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.header h1 {
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: #00ff00;
+}
+
+.status-bar {
+  display: flex;
+  gap: 12px;
+  font-size: 9px;
+}
+
+.status-indicator {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff0000;
+  animation: pulse 0.5s infinite;
+}
+
+.dot.green {
+  background: #00ff00;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.panel {
+  background: #000;
+  border: 1px solid #00aa00;
+  padding: 6px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-title {
+  font-weight: bold;
+  color: #00ff00;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #003300;
+  padding-bottom: 2px;
+  font-size: 9px;
+}
+
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  margin: 2px 0;
+  font-size: 9px;
+}
+
+.stat-label {
+  color: #00aa00;
+  flex: 1;
+}
+
+.stat-value {
+  color: #00ff00;
+  font-weight: bold;
+  text-align: right;
+  flex: 1;
+}
+
+.stat-value.gain {
+  color: #00ff00;
+}
+
+.stat-value.loss {
+  color: #ff6600;
+}
+
+#portfolio { grid-column: 1; grid-row: 2; }
+#stats { grid-column: 3; grid-row: 2; }
+#trades { grid-column: 2; grid-row: 2; }
+
+.trade-item {
+  background: #0a1a0a;
+  border: 1px solid #003300;
+  padding: 4px;
+  margin: 2px 0;
+  font-size: 8px;
+  border-left: 3px solid #00aa00;
+  display: grid;
+  grid-template-columns: 50px 80px 60px 50px 60px;
+  gap: 4px;
+}
+
+.trade-item.sell {
+  border-left-color: #ff6600;
+}
+
+.trade-item.profit {
+  background: rgba(0, 255, 0, 0.05);
+}
+
+.trade-item.loss {
+  background: rgba(255, 102, 0, 0.05);
+}
+
+.trade-time { color: #00aa00; font-size: 7px; }
+.trade-market { color: #ffff00; font-weight: bold; }
+.trade-action { color: #00ff00; }
+.trade-price { text-align: center; color: #00aa00; }
+.trade-pnl { text-align: right; font-weight: bold; }
+.trade-pnl.profit { color: #00ff00; }
+.trade-pnl.loss { color: #ff6600; }
+
+.position-item {
+  background: #0a1a0a;
+  border: 1px solid #003300;
+  padding: 3px;
+  margin: 2px 0;
+  font-size: 8px;
+}
+
+.position-header {
+  color: #00ff00;
+  font-weight: bold;
+}
+
+.position-detail {
+  color: #00aa00;
+  margin-top: 1px;
+}
+
+.ml-metrics {
+  background: #001100;
+  border: 1px dashed #00aa00;
+  padding: 4px;
+  margin-top: 4px;
+  font-size: 8px;
+}
+
+.ml-metric {
+  display: flex;
+  justify-content: space-between;
+  margin: 1px 0;
+}
+
+.market-performance {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 2px;
+  margin-top: 4px;
+  font-size: 8px;
+}
+
+.market-box {
+  background: #001100;
+  border: 1px solid #00aa00;
+  padding: 3px;
+}
+
+.market-name {
+  color: #ffff00;
+  font-weight: bold;
+  margin-bottom: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #001100;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #00aa00;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #00ff00;
+}
+</style>
+</head>
+<body>
+
+<div class="scanlines"></div>
+
+<div class="container">
+  <!-- HEADER -->
+  <div class="header">
+    <h1>⚡ ATLAS v3 - 24/5 GLOBAL TRADING BOT ⚡</h1>
+    <div class="status-bar">
+      <div class="status-indicator">
+        <div class="dot" id="finnhub-dot"></div>
+        <span id="finnhub-status">CONNECTING...</span>
+      </div>
+      <div class="status-indicator">
+        <span id="current-market">MARKET: --:--</span>
+      </div>
+      <div class="status-indicator">
+        <span>UPTIME: <span id="uptime">0s</span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PORTFOLIO PANEL -->
+  <div class="panel" id="portfolio">
+    <div class="panel-title">💰 PORTFOLIO</div>
+    <div class="stat-row"><span class="stat-label">CASH</span><span class="stat-value" id="cash">$1,000.00</span></div>
+    <div class="stat-row"><span class="stat-label">TOTAL VALUE</span><span class="stat-value" id="total-value">$1,000.00</span></div>
+    <div class="stat-row"><span class="stat-label">REALIZED P&L</span><span class="stat-value" id="realized-pnl">+$0.00</span></div>
+    <div class="stat-row"><span class="stat-label">UNREALIZED P&L</span><span class="stat-value" id="unrealized-pnl">+$0.00</span></div>
+    <div class="stat-row"><span class="stat-label">TOTAL P&L</span><span class="stat-value" id="total-pnl">+$0.00</span></div>
+    <div class="stat-row"><span class="stat-label">RETURN %</span><span class="stat-value" id="return-pct">+0.00%</span></div>
+
+    <div style="margin-top: 6px; border-top: 1px solid #003300; padding-top: 4px;">
+      <div class="panel-title" style="margin:0 0 4px 0; font-size:8px">📊 POSITIONS (LONG/SHORT)</div>
+      <div id="positions-list" style="font-size:7px; color:#00aa00; max-height: 200px; overflow-y: auto;">No positions</div>
+    </div>
+  </div>
+
+  <!-- TRADE LOG PANEL (CENTER) -->
+  <div class="panel" id="trades">
+    <div class="panel-title">📊 TRADE LOG (Real-Time)</div>
+    <div id="trade-log" style="flex:1; overflow-y:auto; font-size:8px"></div>
+  </div>
+
+  <!-- STATS & ML PANEL -->
+  <div class="panel" id="stats">
+    <div class="panel-title">📈 STATISTICS</div>
+    <div class="stat-row"><span class="stat-label">TOTAL TRADES</span><span class="stat-value" id="total-trades">0</span></div>
+    <div class="stat-row"><span class="stat-label">WINS / LOSSES</span><span class="stat-value" id="win-loss">0 / 0</span></div>
+    <div class="stat-row"><span class="stat-label">WIN RATE</span><span class="stat-value" id="win-rate">0%</span></div>
+    <div class="stat-row"><span class="stat-label">ACTIVE POS.</span><span class="stat-value" id="active-pos">0</span></div>
+
+    <div class="ml-metrics">
+      <div class="panel-title" style="margin:0 0 3px 0; font-size:8px">🧠 ML METRICS</div>
+      <div class="ml-metric">
+        <span>Momentum Threshold:</span>
+        <span id="ml-momentum" style="color:#ffff00">0.05%</span>
+      </div>
+      <div class="ml-metric">
+        <span>Position Size:</span>
+        <span id="ml-position" style="color:#ffff00">50%</span>
+      </div>
+      <div class="ml-metric">
+        <span>Take Profit:</span>
+        <span id="ml-tp" style="color:#00ff00">+1.5%</span>
+      </div>
+      <div class="ml-metric">
+        <span>Stop Loss:</span>
+        <span id="ml-sl" style="color:#ff6600">-1.0%</span>
+      </div>
+    </div>
+
+    <div style="margin-top: 6px;">
+      <div class="panel-title" style="margin:0 0 3px 0; font-size:8px">🌍 MARKET PERF</div>
+      <div class="market-performance">
+        <div class="market-box">
+          <div class="market-name">NASDAQ</div>
+          <div style="color:#00aa00;font-size:7px">W:<span id="nasdaq-wins">0</span> L:<span id="nasdaq-losses">0</span></div>
+          <div style="color:#ffff00;font-size:7px">$<span id="nasdaq-pnl">0</span></div>
+        </div>
+        <div class="market-box">
+          <div class="market-name">NYSE</div>
+          <div style="color:#00aa00;font-size:7px">W:<span id="nyse-wins">0</span> L:<span id="nyse-losses">0</span></div>
+          <div style="color:#ffff00;font-size:7px">$<span id="nyse-pnl">0</span></div>
+        </div>
+        <div class="market-box">
+          <div class="market-name">JSX</div>
+          <div style="color:#00aa00;font-size:7px">W:<span id="jsx-wins">0</span> L:<span id="jsx-losses">0</span></div>
+          <div style="color:#ffff00;font-size:7px">$<span id="jsx-pnl">0</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+const host = window.location.host;
+const WS_URL = `${protocol}//${host}`;
+
+console.log('[ATLAS v3] Dashboard loaded, connecting to:', WS_URL);
+
+let ws = null;
+let startTime = Date.now();
+
+function connectWebSocket() {
+  console.log('[WS] Connecting...');
+  ws = new WebSocket(WS_URL);
+  
+  ws.onopen = () => {
+    console.log('[WS] ✓ Connected!');
+    document.getElementById('finnhub-dot').classList.add('green');
+    document.getElementById('finnhub-status').textContent = 'FINNHUB: LIVE';
+  };
+  
+  ws.onmessage = (event) => {
+    try {
+      const msg = JSON.parse(event.data);
+      
+      if (msg.type === 'initial_data' || msg.type === 'portfolio_update') {
+        updatePortfolioDisplay(msg);
+        updateStats(msg.stats);
+        updateMLMetrics(msg.mlMetrics);
+        updatePositions(msg.positions);
+        updateMarketPerformance(msg.mlMetrics.marketPerformance);
+      }
+      
+      if (msg.type === 'new_trade') {
+        addTradeToLog(msg.trade);
+      }
+    } catch (e) {
+      console.error('[WS] Parse error:', e);
+    }
+  };
+  
+  ws.onerror = (err) => {
+    console.error('[WS] Error:', err);
+    document.getElementById('finnhub-dot').classList.remove('green');
+    document.getElementById('finnhub-status').textContent = 'ERROR';
+  };
+  
+  ws.onclose = () => {
+    console.log('[WS] Disconnected, reconnecting...');
+    document.getElementById('finnhub-dot').classList.remove('green');
+    setTimeout(connectWebSocket, 3000);
+  };
+}
+
+function updatePortfolioDisplay(data) {
+  document.getElementById('cash').textContent = '$' + parseFloat(data.cash).toFixed(2);
+  document.getElementById('total-value').textContent = '$' + parseFloat(data.totalValue).toFixed(2);
+  
+  const realized = parseFloat(data.realizedPnL);
+  const realEl = document.getElementById('realized-pnl');
+  realEl.textContent = (realized >= 0 ? '+' : '') + parseFloat(data.realizedPnL).toFixed(2);
+  realEl.className = 'stat-value ' + (realized >= 0 ? 'gain' : 'loss');
+  
+  const unrealized = parseFloat(data.unrealizedPnL);
+  const unrealEl = document.getElementById('unrealized-pnl');
+  unrealEl.textContent = (unrealized >= 0 ? '+' : '') + parseFloat(data.unrealizedPnL).toFixed(2);
+  unrealEl.className = 'stat-value ' + (unrealized >= 0 ? 'gain' : 'loss');
+  
+  const total = parseFloat(data.totalPnL);
+  const totalEl = document.getElementById('total-pnl');
+  totalEl.textContent = (total >= 0 ? '+' : '') + parseFloat(data.totalPnL).toFixed(2);
+  totalEl.className = 'stat-value ' + (total >= 0 ? 'gain' : 'loss');
+  
+  const ret = parseFloat(data.return);
+  const retEl = document.getElementById('return-pct');
+  retEl.textContent = (ret >= 0 ? '+' : '') + parseFloat(data.return).toFixed(2) + '%';
+  retEl.className = 'stat-value ' + (ret >= 0 ? 'gain' : 'loss');
+}
+
+function updateStats(stats) {
+  if (!stats) return;
+  document.getElementById('total-trades').textContent = stats.totalTrades || 0;
+  document.getElementById('win-loss').textContent = `${stats.wins || 0} / ${stats.losses || 0}`;
+  document.getElementById('win-rate').textContent = `${stats.winRate || 0}%`;
+  document.getElementById('active-pos').textContent = stats.activePositions || 0;
+  
+  const now = new Date();
+  const estTime = new Date(now.toLocaleString('en-US', { timeZone: 'America/New_York' }));
+  const hours = estTime.getHours();
+  const mins = estTime.getMinutes();
+  
+  let marketStr = 'CLOSED';
+  if (hours >= 9 && hours < 16) marketStr = 'NASDAQ/NYSE';
+  else if (hours >= 21 || hours < 4) marketStr = 'JSX';
+  
+  document.getElementById('current-market').textContent = `MARKET: ${marketStr}`;
+}
+
+function updateMLMetrics(ml) {
+  if (!ml) return;
+  document.getElementById('ml-momentum').textContent = ml.momentumThreshold + '%';
+  document.getElementById('ml-position').textContent = ml.positionSize;
+  document.getElementById('ml-tp').textContent = '+' + ml.takeProfit + '%';
+  document.getElementById('ml-sl').textContent = '-' + ml.stopLoss + '%';
+}
+
+function updatePositions(positions) {
+  const list = document.getElementById('positions-list');
+  if (!positions || positions.length === 0) {
+    list.innerHTML = '<div style="color:#00aa00;font-size:8px">No positions</div>';
+    return;
+  }
+  
+  list.innerHTML = positions.map(p => `
+    <div class="position-item">
+      <div class="position-header">[${p.market}] ${p.ticker}: ${p.qty}x @ $${p.entryPrice}</div>
+      <div class="position-detail">Now: $${p.currentPrice} | Return: ${p.return}%</div>
+    </div>
+  `).join('');
+}
+
+function addTradeToLog(trade) {
+  const log = document.getElementById('trade-log');
+  const time = new Date(trade.timestamp).toLocaleTimeString();
+  const isSell = trade.type === 'SELL';
+  
+  let pnlText = '', pnlClass = '', icon = '';
+  if (isSell) {
+    const pnl = parseFloat(trade.pnl);
+    if (pnl > 0) {
+      pnlText = '+$' + pnl.toFixed(2);
+      pnlClass = 'profit';
+      icon = '✓';
+    } else {
+      pnlText = '-$' + Math.abs(pnl).toFixed(2);
+      pnlClass = 'loss';
+      icon = '✗';
+    }
+  }
+  
+  const html = `<div class="trade-item ${isSell ? 'sell' : 'buy'} ${pnlClass}">
+    <div class="trade-time">${time}</div>
+    <div class="trade-market">${trade.market}</div>
+    <div class="trade-action">${trade.type} ${trade.qty}x</div>
+    <div class="trade-price">${trade.ticker}@$${trade.price.toFixed(2)}</div>
+    <div class="trade-pnl ${pnlClass}">${icon} ${pnlText}</div>
+  </div>`;
+  
+  const temp = document.createElement('div');
+  temp.innerHTML = html;
+  log.insertBefore(temp.firstElementChild, log.firstChild);
+  
+  while (log.children.length > 200) {
+    log.removeChild(log.lastChild);
+  }
+}
+
+function updateMarketPerformance(perf) {
+  if (!perf) return;
+  
+  document.getElementById('nasdaq-wins').textContent = perf.nasdaq.wins;
+  document.getElementById('nasdaq-losses').textContent = perf.nasdaq.losses;
+  document.getElementById('nasdaq-pnl').textContent = perf.nasdaq.totalPnL.toFixed(0);
+  
+  document.getElementById('nyse-wins').textContent = perf.nyse.wins;
+  document.getElementById('nyse-losses').textContent = perf.nyse.losses;
+  document.getElementById('nyse-pnl').textContent = perf.nyse.totalPnL.toFixed(0);
+  
+  document.getElementById('jsx-wins').textContent = perf.jsx.wins;
+  document.getElementById('jsx-losses').textContent = perf.jsx.losses;
+  document.getElementById('jsx-pnl').textContent = perf.jsx.totalPnL.toFixed(0);
+}
+
+setInterval(() => {
+  const elapsed = Date.now() - startTime;
+  const secs = Math.floor(elapsed / 1000);
+  const mins = Math.floor(secs / 60);
+  const hrs = Math.floor(mins / 60);
+  const days = Math.floor(hrs / 24);
+  
+  if (days > 0) {
+    document.getElementById('uptime').textContent = `${days}d ${hrs % 24}h`;
+  } else if (hrs > 0) {
+    document.getElementById('uptime').textContent = `${hrs}h ${mins % 60}m`;
+  } else if (mins > 0) {
+    document.getElementById('uptime').textContent = `${mins}m ${secs % 60}s`;
+  } else {
+    document.getElementById('uptime').textContent = `${secs}s`;
+  }
+}, 1000);
+
+console.log('[ATLAS v3] Connecting WebSocket...');
+connectWebSocket();
+</script>
+
+</body>
+</html>

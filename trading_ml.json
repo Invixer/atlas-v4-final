@@ -1,0 +1,9 @@
+{
+  "aggressionLevel": 0.5,
+  "tradingIntensity": 0.5,
+  "marketCondition": "neutral",
+  "longBias": 0.5,
+  "shortBias": 0.5,
+  "recentWins": 0,
+  "recentLosses": 0
+}
